@@ -41,6 +41,7 @@ const __dirname = fileURLToPath(new URL(".", import.meta.url));
 // ─── Version ──────────────────────────────────────────────────────────────────
 
 import { readPackageVersion } from "../src/package-version.js";
+import { checkFreshnessExpectation } from "../src/vector-freshness.js";
 
 const VERSION = readPackageVersion();
 
@@ -533,6 +534,7 @@ async function cmdConformance(): Promise<number> {
     file: string;
     expected: "valid" | "invalid";
     failure_code?: string;
+    freshness_expired?: boolean;
   };
 
   const manifest = JSON.parse(
@@ -560,7 +562,9 @@ async function cmdConformance(): Promise<number> {
       expectedReason = "unknown_kid";
     } else {
       const payload =
-        v.expected === "valid"
+        // Vectors that declare `freshness_expired` (TC-007) keep their static
+        // timestamps: refreshing them would erase the condition they exercise.
+        v.expected === "valid" && v.freshness_expired !== true
           ? {
               ...(rawPayload as Record<string, unknown>),
               issued_at: Math.floor(Date.now() / 1000),
@@ -585,9 +589,17 @@ async function cmdConformance(): Promise<number> {
     });
 
     if (v.expected === "valid") {
-      if (result.valid) {
-        process.stdout.write(`✓ ${v.id} — valid\n`);
+      const freshnessError = result.valid
+        ? checkFreshnessExpectation(v, result)
+        : undefined;
+      if (result.valid && freshnessError === undefined) {
+        process.stdout.write(
+          `✓ ${v.id} — valid${v.freshness_expired === undefined ? "" : `, freshness.expired=${v.freshness_expired}`}\n`
+        );
         passed++;
+      } else if (result.valid) {
+        process.stderr.write(`✗ ${v.id} — ${freshnessError}\n`);
+        failed++;
       } else {
         process.stderr.write(
           `✗ ${v.id} — expected valid, got ${result.reason}\n`

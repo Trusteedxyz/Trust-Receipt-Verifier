@@ -173,8 +173,8 @@ Step 6: Expiry check
     if now > expires_at + clockTolerance. A v1.0 receipt must keep verifying
     for the multi-year retention window, so
     `verifyTrustReceipt` no longer fails on expiry alone; see the comment
-    above `verifyLegacyCompact` in src/verifier.ts. NOT YET reconciled with
-    test-vectors/vectors.json TC-007 (still `expected: "invalid"`, `expired`)
+    above `verifyLegacyCompact` in src/verifier.ts. Reconciled with
+    test-vectors/vectors.json: TC-007 expects `valid` with `freshness_expired: true`.
     See the note on the failure-code table in CONTRIBUTING.md.
     `verifyReceiptEnvelope` (v1.1) is unaffected: `receipt_expired` stays fatal
     there.
@@ -183,7 +183,7 @@ Step 7: Return
   { valid: true, receipt: <decoded payload> }
 ```
 
-Implementors should default the clock tolerance to ±30 seconds, which absorbs skew between issuer and verifier systems. `VerifyOptions.toleranceSeconds` (default `30`) sets it.
+Implementors should default the clock tolerance to ±30 seconds, which absorbs skew between issuer and verifier systems. `clockToleranceSeconds` (v1.0 `verifyTrustReceipt`) or `toleranceSeconds` (v1.1 `verifyReceiptEnvelope`), default `30`, sets it.
 
 ### 5.1 v1.1 envelope verification (`verifyReceiptEnvelope`)
 
@@ -275,14 +275,14 @@ The conformance suite defines correct verifier behavior through 10 test vectors 
 | TC-004 | valid   | MCP receipt, `policy_decision=review`, PII flag, EU jurisdiction |
 | TC-005 | valid   | ACP receipt, Skyfire KYAPay assertion, PDF attachment |
 | TC-006 | invalid | `schema_invalid`: `user_intent_hash` is an empty string and `schema_version` is `"2.0"` (unknown version) |
-| TC-007 | invalid | `expired`: `expires_at` is in the past |
+| TC-007 | valid | `expires_at` is in the past: verifies and reports `freshness.expired: true` |
 | TC-008 | invalid | `unknown_kid`: `kid` in header does not match any key in JWKS |
 | TC-009 | invalid | `schema_invalid`: two required fields absent, `user_intent_hash` and `verification_methods` |
 | TC-010 | invalid | `schema_invalid`: two enum violations, `protocol` is `INVALID_PROTOCOL` and `policy_decision` is `maybe` |
 
 A verifier claims **TrustReceipt v1.0 Conformant** if and only if it produces the exact expected outcome for all 10 vectors. See [`test-vectors/README.md`](../test-vectors/README.md) for how to run them.
 
-> ⚠️ **Known gap, as of 2026-09-16** ([issue #6](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/6)): running `npx tsx scripts/validate-vectors.ts` against the current reference verifier reports **9/10**, not 10/10. TC-007 now verifies `valid` (with `freshness.expired: true` reported, not fatal) because `verifyTrustReceipt`'s expiry check became informative-only on 2026-07-28 (§6 above), and this vector's `expected: "invalid"` entry has not yet been reconciled with that change. See the note on the failure-code table in `CONTRIBUTING.md`.
+> `npx tsx scripts/validate-vectors.ts` reports **10/10**. TC-007 verifies `valid` and the runner requires `freshness.expired: true` to be reported: expiry is informative for v1.0 (§6 above) and only the v1.1 envelope rejects with `receipt_expired`.
 
 ---
 

@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { generateKeyPair, exportJWK, CompactSign, importJWK } from "jose";
 import { verifyTrustReceipt } from "../src/verifier.js";
 import type { VerifyFailureReason } from "../src/verifier.js";
+import { checkFreshnessExpectation } from "../src/vector-freshness.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const PKG_DIR = join(__dirname, "..");
@@ -25,6 +26,7 @@ type VectorEntry = {
   file: string;
   expected: "valid" | "invalid";
   failure_code?: string;
+  freshness_expired?: boolean;
   description: string;
 };
 
@@ -96,9 +98,11 @@ for (const v of manifest.vectors) {
     expectedReason = "unknown_kid";
   } else {
     // For valid vectors, refresh timestamps so they don't expire between test runs.
-    // Invalid vectors (schema/temporal failures) keep their original static timestamps.
+    // Invalid vectors (schema failures) and vectors that declare
+    // `freshness_expired` (TC-007) keep their original static timestamps:
+    // refreshing them would erase the very condition they exercise.
     const payloadToSign =
-      v.expected === "valid"
+      v.expected === "valid" && v.freshness_expired !== true
         ? {
             ...(rawPayload as Record<string, unknown>),
             issued_at: Math.floor(Date.now() / 1000),
@@ -120,8 +124,19 @@ for (const v of manifest.vectors) {
 
   if (v.expected === "valid") {
     if (result.valid) {
-      printPass(v.id, "valid — verified OK");
-      passed++;
+      const freshnessError = checkFreshnessExpectation(v, result);
+      if (freshnessError === undefined) {
+        printPass(
+          v.id,
+          v.freshness_expired === undefined
+            ? "valid — verified OK"
+            : `valid — verified OK, freshness.expired=${v.freshness_expired}`
+        );
+        passed++;
+      } else {
+        printFail(v.id, freshnessError);
+        failed++;
+      }
     } else {
       printFail(
         v.id,

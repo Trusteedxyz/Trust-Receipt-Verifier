@@ -8,7 +8,6 @@
   },
   "failure_codes": {
     "schema_invalid": "The payload does not conform to the TrustReceipt 1.0 schema (missing required field, bad enum, bad type, or unknown schema_version).",
-    "expired": "The current time is after expires_at.",
     "unknown_kid": "The kid in the JWS header is not present in the verifier's JWKS.",
     "tampered_signature": "The JWS signature does not verify against the public key for the given kid."
   },

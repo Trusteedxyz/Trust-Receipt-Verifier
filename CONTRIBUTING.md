@@ -22,7 +22,7 @@ Conformance vectors define correct verifier behaviour. Every vector merged into 
    - `id`: next sequential TC-0xx
    - `file`: relative path to your JSON file
    - `expected`: `"valid"` or `"invalid"`
-   - `failure_code`: one of `schema_invalid`, `expired`, `unknown_kid`, `tampered_signature` (invalid vectors only)
+   - `failure_code`: one of `schema_invalid`, `unknown_kid`, `tampered_signature` (invalid vectors only). `expired` is not a v1.0 `failure_code`: a receipt past `expires_at` is valid and reports `freshness.expired: true` (see TC-007); only the v1.1 envelope rejects with `receipt_expired`
    - `protocol`: the protocol enum value covered
    - `description`: one sentence explaining what this vector tests
 4. Run the full test suite locally (`pnpm test`) and confirm all vectors pass, including the new one.
@@ -49,7 +49,7 @@ If you run a fraud prevention, identity, risk or payment network service (ClearS
 1. Open an issue titled `Provider: <your-company-name> (assertion_type: <type>)`.
 2. Describe the assertion schema you want to formalize: field names, types, value ranges, confidence semantics.
 3. The maintainers will work with you to merge the schema addition and vector pair.
-4. Co-authorship requires review and sign-off from at least 2 existing maintainers plus your own technical contact.
+4. Co-authorship requires sign-off from the editor (there is currently one editor, see §4) plus your own technical contact.
 
 **Provider identifiers in the current conformance vectors** are free-form example strings. Some of them are names of real companies (for example in TC-001 to TC-005); this does not mean that those companies participate in, endorse or have reviewed this specification. They will be replaced by neutral identifiers (`example_fraud_provider`, `example_identity_provider`, `example_payment_network`, `example_agent_trust_provider`) in the next vector revision. Real provider names are accepted in production receipts as free-form strings. They become part of the normative specification only when that provider has co-authored and signed sample vectors per §2 of this document.
 

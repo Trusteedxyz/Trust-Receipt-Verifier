@@ -24,7 +24,7 @@ test-vectors/
 │   └── TC-005-acp-hash-chain.json      # ACP, allow, Skyfire KYAPay, attachment
 └── invalid/
     ├── TC-006-tampered-payload.json    # schema_invalid: empty intent hash + unknown version
-    ├── TC-007-expired-receipt.json     # expired: timestamps in Nov 2023
+    ├── TC-007-expired-receipt.json     # valid, freshness.expired: timestamps in Nov 2023
     ├── TC-008-wrong-kid.json           # unknown_kid: key ID not in JWKS
     ├── TC-009-missing-intent-hash.json # schema_invalid: required fields absent
     └── TC-010-wrong-protocol-value.json # schema_invalid: bad enum values
@@ -93,7 +93,7 @@ const jws = await new CompactSign(
   .sign(privKey);
 ```
 
-> **Note on timestamps**: the vector files contain static `issued_at` and `expires_at` values (the vector's creation date). For valid vectors (TC-001 to TC-005), refresh the timestamps to the current time before signing, or the verifier will return `expired`. Use the invalid vectors (TC-006 to TC-010) with their original timestamps. TC-007 in particular needs `expires_at` in the past to exercise the `expired` path.
+> **Note on timestamps**: the vector files contain static `issued_at` and `expires_at` values (the vector's creation date). For valid vectors (TC-001 to TC-005), refresh the timestamps to the current time before signing, so that they do not report `freshness.expired: true`. Use the invalid vectors (TC-006, TC-008 to TC-010) with their original timestamps. TC-007 is the exception: keep its original timestamps, because it must verify as valid and report `freshness.expired: true`.
 
 ### Step 4: Call the verifier
 
@@ -120,9 +120,9 @@ expect(result.valid).toBe(vector.expected === "valid");
 
 Sign the malformed payload as-is (after stripping `_test_hint`). The signature is valid, so the verifier passes Step 3 (signature) and rejects the payload at Step 4 (schema validation). Expected result: `{ valid: false, error: 'schema_invalid' }`.
 
-### TC-007: expired
+### TC-007: expired timestamps, still valid
 
-Sign the payload with the normal test key (kid matches). The verifier must first pass the signature check, then check `expires_at` against the current clock. Expected result: `{ valid: false, error: 'expired' }`.
+Sign the payload with the normal test key (kid matches). The verifier must first pass the signature check, then check `expires_at` against the current clock. Past `expires_at` is reported, not fatal. Expected result: `{ valid: true }` with `freshness.expired: true`.
 
 ### TC-008: unknown_kid
 
@@ -138,7 +138,7 @@ A verifier earns the **TrustReceipt Conformant** badge when it passes all 10 vec
 | --------------------------------------- | ----------------------------------------------------- |
 | All 5 valid vectors accepted            | `result.valid === true` for TC-001 through TC-005     |
 | TC-006 rejected as `schema_invalid`     | Empty intent hash and unknown schema_version detected |
-| TC-007 rejected as `expired`            | Signature valid but timestamp check fails             |
+| TC-007 accepted, `freshness.expired: true` | Valid signature; past `expires_at` is reported, not rejected |
 | TC-008 rejected as `unknown_kid`        | Key lookup failure on JWKS                            |
 | TC-009 rejected as `schema_invalid`     | Missing required fields detected                      |
 | TC-010 rejected as `schema_invalid`     | Bad enum values rejected                              |
