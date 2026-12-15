@@ -807,10 +807,11 @@ The following is the TC-001 MCAP receipt payload in human-readable form. This is
 
 ## Appendix B: Verifier Reference Implementation
 
-The reference verifier is published as an npm package:
+The reference verifier is installed from this repository (the package currently on npm under this name is an older release, deprecated, and does not match this document):
 
 ```bash
-npm install trust-receipt-verifier
+git clone https://github.com/Trusteedxyz/Trust-Receipt-Verifier
+cd Trust-Receipt-Verifier && pnpm install && pnpm build
 ```
 
 Minimal verification in 5 lines:
