@@ -2,13 +2,12 @@
 
 This demo shows TrustReceipt working across three protocols.
 
-> ⚠️ **The committed `.jws` files under `receipts/` are almost certainly
-> expired.** They are generated with a **one-hour** lifetime
-> (`expires_at = issued_at + 3600`) and then committed as-is, so verifying them
-> returns `{ valid: false, reason: "expired" }` at any point after that hour.
-> That is the demo working correctly: expiry is checked before anything else
-> useful can be said about a receipt. Regenerate before demoing, and read a
-> failed verification of a stale file as a clock check, not a signature problem.
+> ℹ️ **The committed `.jws` files under `receipts/` are almost certainly
+> past their `expires_at`.** They are generated with a **one-hour** lifetime
+> (`expires_at = issued_at + 3600`) and then committed as-is. For v1.0 receipts
+> expiry is informative (SPEC §4, Step 5): they still verify, and the result
+> reports `freshness.expired: true`. Regenerate before demoing if you want the
+> freshness check to read as current.
 
 ## Generate demo receipts
 
