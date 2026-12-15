@@ -10,7 +10,7 @@
     "schema_invalid": "The payload does not conform to the TrustReceipt 1.0 schema (missing required field, bad enum, bad type, or unknown schema_version).",
     "expired": "The current time is after expires_at.",
     "unknown_kid": "The kid in the JWS header is not present in the verifier's JWKS.",
-    "signature_invalid": "The JWS signature does not verify against the public key for the given kid."
+    "tampered_signature": "The JWS signature does not verify against the public key for the given kid."
   },
   "vectors": [
     {
@@ -64,10 +64,10 @@
     {
       "id": "TC-007",
       "file": "invalid/TC-007-expired-receipt.json",
-      "expected": "invalid",
-      "failure_code": "expired",
+      "expected": "valid",
+      "freshness_expired": true,
       "protocol": "MCP",
-      "description": "Expired receipt: issued_at=1700000000 (Nov 2023), expires_at=1700003600 (one hour later). Sign with a valid test key. Verifier must pass signature check and then reject on expiry."
+      "description": "Receipt past its freshness window: issued_at=1700000000 (Nov 2023), expires_at=1700003600 (one hour later). Sign with a valid test key. Verifier must verify it and report freshness.expired=true; expiry alone is not a rejection (SPEC section 4, Step 5)."
     },
     {
       "id": "TC-008",

@@ -28,7 +28,7 @@ Conformance vectors define correct verifier behaviour. Every vector merged into 
 4. Run the full test suite locally (`pnpm test`) and confirm all vectors pass, including the new one.
 5. Open a pull request. The PR description must explain why this vector is needed and which part of the specification it exercises.
 
-**Merge requirement:** At least 3 maintainers must approve a new vector before it is merged. Merged vectors are normative and cannot be changed without a version bump.
+**Merge requirement:** There is currently one editor. A new vector is merged by the editor after a public comment period of at least 14 days on the pull request. Merged vectors are normative and cannot be changed without a version bump. When a second independent implementation exists, merges will require one approval from outside the editor's organisation.
 
 ---
 
@@ -51,7 +51,7 @@ If you run a fraud prevention, identity, risk or payment network service (ClearS
 3. The maintainers will work with you to merge the schema addition and vector pair.
 4. Co-authorship requires review and sign-off from at least 2 existing maintainers plus your own technical contact.
 
-**Example provider identifiers used in conformance vectors** are illustrative only and are not endorsements or official participation: `example_fraud_provider`, `example_identity_provider`, `example_payment_network`, `example_agent_trust_provider`. Real provider names are accepted in production receipts as free-form strings. They become part of the normative standard only when that provider has co-authored and signed sample vectors per §2 of this document.
+**Provider identifiers in the current conformance vectors** are free-form example strings. Some of them are names of real companies (for example in TC-001 to TC-005); this does not mean that those companies participate in, endorse or have reviewed this specification. They will be replaced by neutral identifiers (`example_fraud_provider`, `example_identity_provider`, `example_payment_network`, `example_agent_trust_provider`) in the next vector revision. Real provider names are accepted in production receipts as free-form strings. They become part of the normative standard only when that provider has co-authored and signed sample vectors per §2 of this document.
 
 ---
 
@@ -131,7 +131,7 @@ Non-fatal warnings emitted by `verifyReceiptEnvelope`:
 
 **Maintainers:**
 
-Trusteed (trusteed.xyz) is the current sole maintainer of spec v1.x. Additional maintainers from partner organizations may be added following a co-authorship contribution (see §2).
+Trusteed (trusteed.xyz) is the current sole editor of spec v1.x and also implements it. Contributions are accepted under the Developer Certificate of Origin (`Signed-off-by` line in each commit). Additional maintainers from partner organizations may be added following a co-authorship contribution (see §2).
 
 **Backwards compatibility:**
 
@@ -166,4 +166,4 @@ pnpm typecheck
 pnpm build
 ```
 
-All PRs must pass `pnpm test` (all 10 conformance vectors green), `pnpm typecheck`, and `pnpm lint` before review.
+All PRs must pass `pnpm test` (see the README for the current vector status), `pnpm typecheck`, and `pnpm lint` before review.

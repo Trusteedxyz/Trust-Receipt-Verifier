@@ -1,6 +1,6 @@
 # TrustReceipt Specification: Version 1.0
 
-**Status:** Draft
+**Status:** Editor's draft. One editor, one implementer (the editor). Not adopted by any standards body.
 **Date:** 2026-04-29
 **Authors:** Trusteed (trusteed.xyz)
 **Repository:** github.com/Trusteedxyz/Trust-Receipt-Verifier
@@ -10,7 +10,7 @@
 
 ## Abstract
 
-TrustReceipt is an open standard for cryptographically signed evidence receipts covering AI-agent-initiated commerce transactions across multiple payment protocols. It exists because no portable, verifiable evidence layer spans today's agentic commerce protocols: x402, AP2, ACP, MCP, UCP, and MCAP all operate without a common record format. TrustReceipt solves this by defining a signed receipt format that is verifiable offline against a public JWKS endpoint, protocol-neutral in its data model, and merchant-owned without ongoing issuer dependency.
+TrustReceipt is an openly licensed specification for cryptographically signed evidence receipts covering AI-agent-initiated commerce transactions across multiple payment protocols. It exists because no portable, verifiable evidence layer spans today's agentic commerce protocols: x402, AP2, ACP, MCP, UCP, and MCAP all operate without a common record format. TrustReceipt solves this by defining a signed receipt format that is verifiable offline against a public JWKS endpoint, protocol-neutral in its data model, and archivable by the merchant: once the merchant keeps a copy of the issuer's public keys, verification does not depend on the issuer being online.
 
 ---
 
@@ -20,16 +20,13 @@ TrustReceipt is an open standard for cryptographically signed evidence receipts 
 
 > **Disclaimer**: TrustReceipt is cryptographically verifiable technical evidence. It does not by itself determine legal liability. Whether a given receipt is admissible or persuasive in a specific jurisdiction or proceeding depends on applicable local law, the consenting parties' agreements, and other facts beyond the scope of this record format.
 
-_The issuer maintains an internal claims policy that fixes the permitted and prohibited wording for each posture. It is not published with this repository; ask the issuer if you need the canonical list._
-
 ### 1.1 Motivation
 
 Agentic commerce, where AI agents autonomously execute purchases on behalf of users, is growing faster than the trust infrastructure that should accompany it. Several forces create the gap:
 
-- An April 2026 survey reportedly found that 98% of websites cannot complete autonomous agent transactions end to end, in part because identity and evidence standards are missing. This figure has not been verified and the survey source is not cited here.
 - No portable evidence record spans today's major agentic commerce protocols. x402, AP2, ACP, MCP, UCP, and MCAP each define their own payment flow but none define a durable, cross-protocol signed receipt.
 - Merchants, auditors, insurers, and regulators need verifiable records of agent-initiated transactions that can be inspected long after the original session ends, without calling back to the issuing platform.
-- The EU AI Act (effective August 2026) requires that high-risk AI systems provide explainable records of consequential decisions, including commercial ones. TrustReceipt's `liability_context` and `privacy_classification` fields are designed to support Article 13 transparency requirements.
+- Some organisations may also want such records for their own regulatory reasons. This specification makes no claim that any law requires a TrustReceipt, or that issuing one satisfies a legal obligation. In particular, the record-keeping and transparency duties of Regulation (EU) 2024/1689 (Articles 12 and 13) apply to high-risk AI systems as defined in that Regulation; an agent purchase is not by itself such a system.
 
 ### 1.2 Design Goals
 
@@ -38,7 +35,7 @@ Agentic commerce, where AI agents autonomously execute purchases on behalf of us
 | **Protocol-neutral**       | A single receipt format can represent evidence hashes from protocols such as x402, AP2, ACP, MCP, UCP, and MCAP. The `protocol` field identifies which protocol ran; `protocol_artifacts` carry protocol-specific evidence hashes. This does not imply certification or approval by any protocol owner. |
 | **Verifier-neutral**       | Any implementation that passes all 10 conformance test vectors is conformant. The conformance suite is the authoritative definition of correct behaviour, and no separate implementation is blessed.                                                                                                       |
 | **Provider-neutral**       | `trust_provider_assertions` accepts assertions from any fraud, risk, or identity provider. ClearSale, Trulioo, Mastercard AP, Skyfire, and others are treated as peers.                                                                                                                                 |
-| **Merchant-owned archive** | Receipts are self-contained JWS tokens. A merchant can export and verify them indefinitely without contacting the issuing platform.                                                                                                                                                                     |
+| **Merchant-owned archive** | Receipts are self-contained JWS tokens. A merchant that also archives the issuer's public keys (§5.3) can verify them later without contacting the issuing platform.                                                                                                                                                                     |
 | **Offline verifiable**     | JWS compact serialization with a resolvable JWKS endpoint means any party with the public key can verify any receipt, at any time, without network access to the issuer.                                                                                                                                |
 
 ### 1.3 Non-Goals
@@ -103,6 +100,8 @@ The JWS payload is the Base64url-encoded canonical JSON-encoded receipt object. 
 
 All fields at the top level of the receipt payload. Fields marked **Required** MUST be present. Fields marked **Optional** MAY be absent.
 
+> **Known divergence (to be resolved before 1.0 is final).** The reference issuer currently emits a second, compact payload shape (`iss`, `sub`, `iat`, `callId`, `merchantId`, `agentId`, `tool`, `inputHash`, `outputHash`, `canon`, plus the optional evidence groups below) that is not described in this section. The reference verifier accepts it as `variant: "legacy_compact"`. Until that shape is specified here, an independent verifier written only from this section will reject receipts the reference issuer emits today.
+
 #### Core
 
 | Field            | Type                   | Required | Description                                                                           |
@@ -119,7 +118,7 @@ All fields at the top level of the receipt payload. Fields marked **Required** M
 | ---------------- | ------ | -------- | --------------------------------------------------------------------- |
 | `merchant_id`    | string | Required | Opaque string identifying the merchant. Format is issuer-defined.     |
 | `agent_id`       | string | Required | Opaque string identifying the agent session or instance.              |
-| `agent_provider` | string | Required | Name of the AI provider (e.g. `"anthropic"`, `"openai"`, `"google"`). |
+| `agent_provider` | string | Optional | Operator of the agent, as established by the issuer. Issuers SHOULD include it only when it was verified (for example the origin of a verified RFC 9421 `Signature-Agent`), and SHOULD omit it rather than copy a self-declared value. |
 
 #### Transaction Evidence
 
@@ -296,7 +295,7 @@ Implementations MUST NOT block on JWKS fetch for longer than 5 seconds. If the f
 
 **Step 3: Verify JWS signature**
 
-Verify the JWS signature using the Ed25519 public key identified in Step 2. If the signature does not verify, return `{ valid: false, reason: "tampered_signature" }`.
+Verify the JWS signature using the public key identified in Step 2. If the signature does not verify, return `{ valid: false, reason: "tampered_signature" }`. (`tampered_signature` is the single code for this case; `test-vectors/vectors.json` uses the same code.)
 
 **Step 4: Validate payload schema**
 
@@ -316,7 +315,7 @@ If any validation fails, return `{ valid: false, reason: "schema_invalid", error
 Let `now` be the current Unix timestamp in seconds. Allow a clock tolerance of up to 60 seconds.
 
 - If `issued_at > now + tolerance`, return `{ valid: false, reason: "not_yet_valid" }`.
-- If `expires_at < now - tolerance`, return `{ valid: false, reason: "expired" }`.
+- If `expires_at < now - tolerance`, the receipt is still valid evidence. The verifier MUST report it (`freshness.expired: true`) and MUST NOT report it as `valid: false` for that reason alone. `expires_at` states how long the issuer considers the receipt fresh, not how long it remains verifiable. A relying party that needs a freshness policy applies it to the reported value.
 
 **Step 6: Return success**
 
@@ -384,7 +383,7 @@ issuer identity.
 
 ### 5.1 Algorithm
 
-Ed25519 (`EdDSA` with `crv: "Ed25519"`) is the REQUIRED signing algorithm. Ed25519 keys are compact (32-byte public keys), fast to verify, and free from cofactor vulnerabilities present in some other elliptic curve algorithms. Implementations MUST NOT accept receipts signed with RSA, ECDSA, or HMAC algorithms.
+Ed25519 (`EdDSA` with `crv: "Ed25519"`) is the REQUIRED signing algorithm for v1.0 receipts. Verifiers MUST verify according to RFC 8032 §5.1.7 and SHOULD use a widely deployed library rather than custom code, because Ed25519 implementations are known to differ on edge cases (non-canonical encodings, small-order points). Implementations MUST NOT accept v1.0 receipts signed with RSA or HMAC. ECDSA P-256 (`ES256`) is accepted only for v1.1 envelopes, as described in §11; a v1.0 receipt signed with any algorithm other than `EdDSA` MUST be rejected.
 
 ### 5.2 Key Identification
 
@@ -397,8 +396,8 @@ When an issuer rotates its signing key:
 1. Generate a new Ed25519 key pair with a new `kid`.
 2. Publish the new public key in the JWKS endpoint alongside the retiring key.
 3. Begin signing new receipts with the new key.
-4. The retiring key MUST remain in the JWKS for **at least 30 days** after the last receipt signed with it. This grace period allows verifiers to verify receipts issued before the rotation.
-5. After the grace period, the retiring key MAY be removed.
+4. The retiring key MUST remain resolvable for as long as receipts signed with it are expected to be verified. An issuer that removes a key from its live JWKS MUST keep publishing it in a key history (for example the signed JWKS history used by v1.1, §11), so that archived receipts stay verifiable.
+5. Merchants that archive receipts SHOULD also archive the JWKS (or key history) that was valid when each receipt was issued.
 
 ### 5.4 JWKS Endpoint
 
@@ -416,7 +415,7 @@ Issuers MAY also use a DID document (`did:web:` or `did:key:`) in place of or al
 
 ## 6. Privacy Considerations
 
-**User intent hashing**: The `user_intent_hash` field is a SHA-256 digest of the original user intent text. The original text MUST NOT appear anywhere in the receipt. This protects conversational privacy while preserving the ability to verify a known intent against its hash.
+**User intent hashing**: The `user_intent_hash` field is a SHA-256 digest of the original user intent text. The original text MUST NOT appear anywhere in the receipt. An unsalted hash of short natural-language text can be reversed by guessing candidate texts, so it does not by itself protect conversational privacy. Issuers SHOULD use a keyed hash (HMAC) or a per-receipt salt kept by the issuer; v1.1 (§11.7) does so.
 
 **Payment data**: The `payment_reference` field MUST contain only a PSP name and a PSP-assigned reference string. Raw card numbers, payment tokens, bank account numbers, and cryptographic payment credentials MUST NOT appear in any receipt field. Receipts are not PCI DSS scoped as long as this constraint is respected.
 
@@ -440,9 +439,9 @@ An implementation achieves Level 1 by passing all 10 test vectors in `test-vecto
 
 An implementation achieves Level 2 by satisfying Level 1 and correctly issuing receipts such that all 5 valid vector payloads produce valid JWS tokens that pass Level 1 verification. This confirms the implementation can both produce and consume compliant receipts.
 
-**Level 3: Provider Conformance**
+**Level 3: reserved**
 
-An implementation achieves Level 3 by satisfying Level 2 and co-authoring at least one `trust_provider_assertions` entry type definition with real assertion data contributed by an external trust, fraud, or identity provider. Provider conformance requires a minimum of 3 signing providers to co-author the assertion schema for that `assertion_type`.
+A third level for assertion types co-authored by external providers was described in earlier drafts. No implementation meets it and no provider has co-authored an assertion type, so it is withdrawn from this version. It may return when at least one external provider contributes.
 
 ### 7.1.1 Agent Identity Assertion Example
 
@@ -457,7 +456,7 @@ not a separate third-party trust provider.
   "assertion_type": "identity",
   "ts": 1745884800,
   "confidence": "high",
-  "evidence_hash": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00"
+  "evidence_hash": "c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00c0ffee00"
 }
 ```
 
@@ -473,7 +472,7 @@ The 10 conformance vectors are located in `test-vectors/` and catalogued in `tes
 | TC-004 | `valid/TC-004-mcp-privacy-eu.json`         | valid            | none             | MCP, `review` decision, PII, GDPR          |
 | TC-005 | `valid/TC-005-acp-hash-chain.json`         | valid            | none             | ACP, Skyfire, attachment                   |
 | TC-006 | `invalid/TC-006-tampered-payload.json`     | invalid          | `schema_invalid` | Empty intent hash + unknown schema_version |
-| TC-007 | `invalid/TC-007-expired-receipt.json`      | invalid          | `expired`        | Timestamps in Nov 2023                     |
+| TC-007 | `invalid/TC-007-expired-receipt.json`      | valid, reported `freshness.expired: true` | none | Timestamps in Nov 2023. Past `expires_at` is reported, not fatal (§4 Step 5) |
 | TC-008 | `invalid/TC-008-wrong-kid.json`            | invalid          | `unknown_kid`    | kid not in JWKS                            |
 | TC-009 | `invalid/TC-009-missing-intent-hash.json`  | invalid          | `schema_invalid` | Missing required fields                    |
 | TC-010 | `invalid/TC-010-wrong-protocol-value.json` | invalid          | `schema_invalid` | Bad enum values                            |
@@ -483,20 +482,15 @@ Vectors are unsigned JSON payload files. Test suites generate an ephemeral Ed255
 ### 7.3 Running the Conformance Suite
 
 ```bash
-npm install trust-receipt-verifier
-npx trust-receipt conformance
-# or: pnpm test (from within the trust-receipt-verifier package)
+git clone https://github.com/Trusteedxyz/Trust-Receipt-Verifier
+cd Trust-Receipt-Verifier && pnpm install && npx tsx scripts/validate-vectors.ts
 ```
 
-All 10 vectors must pass with zero failures to claim conformance.
+The package currently on npm under this name is an older release and does not match this document. All 10 vectors must pass with zero failures to claim conformance.
 
-### 7.4 Conformance Badge
+### 7.4 Self-assessment
 
-Implementations that pass all 10 vectors may include the following badge in their documentation:
-
-```markdown
-[![TrustReceipt Conformant](https://img.shields.io/badge/TrustReceipt-v1.0%20Conformant-blue)](https://github.com/Trusteedxyz/Trust-Receipt-Verifier)
-```
+Conformance is self-assessed by running the vectors. There is no certification programme and no badge.
 
 ---
 
@@ -523,11 +517,11 @@ Implementations that pass all 10 vectors may include the following badge in thei
 | **x402** (HTTP 402 payment protocol)                      | [coinbase/x402](https://github.com/coinbase/x402)                                                                                         | TrustReceipt wraps x402 Permit2 and settlement artifacts as `protocol_artifacts`. TrustReceipt does not replace x402; it provides the durable evidence layer that x402 itself does not define. |
 | **AP2** (Agent Payments Protocol, Google → FIDO Alliance) | [google-agentic-commerce/AP2](https://github.com/google-agentic-commerce/AP2)                                                             | TrustReceipt normalizes AP2 mandate and consent evidence. `agent_trust` assertions from Mastercard Agent Pay fit directly into `trust_provider_assertions`.                                    |
 | **ACP** (Agentic Commerce Protocol, OpenAI + Stripe)      | [agentic-commerce-protocol](https://github.com/agentic-commerce-protocol/agentic-commerce-protocol)                                       | TrustReceipt captures ACP session and policy hashes. Skyfire KYAPay assertions map to the `agent_trust` or `payment_trust` assertion types.                                                    |
-| **MCP** (Model Context Protocol, Anthropic)               | [modelcontextprotocol.io](https://modelcontextprotocol.io)                                                                                | TrustReceipt records the MCP tool call hash, enabling audit of which tool calls were made during the transaction that produced the receipt.                                                    |
+| **MCP** (Model Context Protocol, Agentic AI Foundation)   | [modelcontextprotocol.io](https://modelcontextprotocol.io)                                                                                | TrustReceipt records the MCP tool call hash, enabling audit of which tool calls were made during the transaction that produced the receipt.                                                    |
 | **UCP** (Universal Commerce Protocol)                     | [Universal-Commerce-Protocol/ucp](https://github.com/Universal-Commerce-Protocol/ucp)                                                     | TrustReceipt captures the UCP bearer token hash as a protocol artifact.                                                                                                                        |
 | **MCAP** (Mastercard Agent Pay)                           | [developer.mastercard.com: Agent Pay](https://developer.mastercard.com/mastercard-checkout-solutions/documentation/use-cases/agent-pay/) | TrustReceipt captures MCAP consent and nonce hashes. `mcap_consent_hash` is the primary artifact type.                                                                                         |
 | **W3C Verifiable Credentials**                            | [w3.org/TR/vc-data-model](https://www.w3.org/TR/vc-data-model/)                                                                           | `verification_methods` supports `type: "did"` entries, enabling DID-based key resolution compatible with W3C VC infrastructure.                                                                |
-| **EU AI Act (Regulation 2024/1689)**                      | [EUR-Lex 32024R1689](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32024R1689)                                              | `liability_context` supports Article 13 transparency requirements by recording the assertor and scope. `privacy_classification` supports Article 10 data governance requirements.              |
+| **EU AI Act (Regulation 2024/1689)**                      | [EUR-Lex 32024R1689](https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX%3A32024R1689)                                              | No requirement of this Regulation is implemented or satisfied by this format. Articles 12 (record-keeping) and 13 (transparency to deployers) apply to high-risk AI systems; Article 10 concerns training, validation and testing data. Listed only to avoid an implied claim. |
 | **RFC 7515 (JWS)**                                        | [rfc-editor.org/rfc/rfc7515](https://www.rfc-editor.org/rfc/rfc7515)                                                                      | TrustReceipt uses JWS Compact Serialization for all receipts.                                                                                                                                  |
 | **RFC 7517 (JWK / JWKS)**                                 | [rfc-editor.org/rfc/rfc7517](https://www.rfc-editor.org/rfc/rfc7517)                                                                      | TrustReceipt uses JWK Sets for key publication and resolution.                                                                                                                                 |
 | **RFC 8785 (JCS)**                                        | [rfc-editor.org/rfc/rfc8785](https://www.rfc-editor.org/rfc/rfc8785)                                                                      | Canonical JSON serialization is used for the JWS payload to ensure deterministic hashing.                                                                                                      |
@@ -678,7 +672,7 @@ See [docs/integrations/trust-receipt-v11-migration.md](docs/integrations/trust-r
 
 ### 11.8 Backward compatibility
 
-A v1.1 verifier MUST accept v1.0 receipts (flagged `legacy_pre_eidas_hardening`) for at least 10 years past the issuance cutover. v1.0 verifiers cannot consume v1.1 envelopes; content-type negotiation is the dispatch mechanism (see §11.2 media type).
+A v1.1 verifier MUST accept v1.0 receipts (flagged `legacy_pre_eidas_hardening`). How long an issuer keeps the keys needed to verify them is an issuer policy, stated by the issuer (§5.3). v1.0 verifiers cannot consume v1.1 envelopes; content-type negotiation is the dispatch mechanism (see §11.2 media type).
 
 ### 11.9 Declared trust-anchor degradation (`trust_anchor_staging`)
 

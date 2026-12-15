@@ -36,7 +36,7 @@
     "typecheck:scripts": "tsc --noEmit -p tsconfig.scripts.json"
   },
   "dependencies": {
-    "@agenticmcpstores/trust-receipt-tsa-client": "workspace:*",
+    "@agenticmcpstores/trust-receipt-tsa-client": "file:vendor/trust-receipt-tsa-client",
     "canonicalize": "2.0.0",
     "jose": "^6",
     "zod": "^3.24.0"
