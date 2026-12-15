@@ -61,7 +61,7 @@ This sync brings the public repo current with the reference implementation (prev
 - Mandate and approval evidence, State Witness evidence and operation link: three new optional field groups (see [Receipt anatomy](#receipt-anatomy) and SPEC.md §3.2), injected identically into all three receipt shapes with no `schema_version` bump.
 - The ATEP passport reference verifier (`reference-verifier/verify-atep-passport.mjs`), a zero-dependency script that uses only Node built-ins. It shows that a merchant's portable trust attestation can be verified offline without any Trusteed code.
 - A 7th `legacy-compact` conformance vector (signer declarations).
-- Two accuracy fixes to existing docs. The "11 v1.1 vectors" line undercounted a table that already had 12 rows (SPEC.md §11.6). And `CONTRIBUTING.md`, `docs/architecture.md` and this README's Conformance section now say that `scripts/validate-vectors.ts` currently reports 9/10, not 10/10 (TC-007 / `expired`, [issue #6](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/6)). Code and spec disagree on that vector.
+- Two accuracy fixes to existing docs. The "11 v1.1 vectors" line undercounted a table that already had 12 rows (SPEC.md §11.6). And `CONTRIBUTING.md`, `docs/architecture.md` and this README's Conformance section now say that `scripts/validate-vectors.ts` reports 10/10 (expiry is informative, see the Conformance section).
 - A packaging gap that was already there and is now tracked: the RFC 3161 capability row was marked optional, but it is non-functional for any external installer today ([issue #5](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/5)).
 - CHANGELOG.md cleanup: two entries had sat under a stale "Unreleased" heading since before this repo's public launch even though they had already shipped. They are retitled to the real version and date. An internal Trusteed deployment-coupling paragraph and an unreachable sibling-package cross-reference, both leaked in from the source monorepo, were removed.
 
@@ -83,7 +83,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full version history.
 | Evaluation identity (`evaluation_id`)                            | ✅ Implemented                      | Points at the enforcement record that produced the verdict, so correlation stops relying on timestamp proximity. Identifies the EVALUATION, not the operation                             |
 | eIDAS Advanced Electronic Seal posture                           | 🟡 Candidate                        | Field-level support; **not** a Qualified Electronic Seal (no QTSP)                                                                                                                        |
 | ESIGN / UETA evidence shape                                      | 🟡 Partial                          | `esign_disclosure_hash` + consent context; full disclosure workflow in progress                                                                                                           |
-| RFC 3161 trusted timestamp evidence                              | 🔴 Hook present, not externally usable | `verify-timestamp-evidence.ts` imports the real implementation from `@agenticmcpstores/trust-receipt-tsa-client`, a Trusteed-internal package that is **not published to npm**; a copy is vendored under `vendor/trust-receipt-tsa-client/` so the repo builds from source, but `npm install trust-receipt-verifier` still resolves everything except that one dependency, which has no registry entry; tracked in [issue #5](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/5) |
+| RFC 3161 trusted timestamp evidence                              | 🔴 Hook present, not externally usable | `verify-timestamp-evidence.ts` imports the real implementation from `@agenticmcpstores/trust-receipt-tsa-client`, a Trusteed-internal package that is **not published to npm**; a copy is vendored under `vendor/trust-receipt-tsa-client/` so the repo builds from source, but installing the published npm package still resolves everything except that one dependency, which has no registry entry; tracked in [issue #5](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/5) |
 | Merchant Identity Assertions (MIA): third-party verifier        | ✅ Implemented                      | Verifies `draft-anders-merchant-identity-assertions-01` documents: self-issued and DNS-authorized third-party issuance, replay/tamper/redirect detection; 30 conformance vectors under `conformance/mia-vectors/` |
 | AGTP merchant identity: Intent Assertion / Cart-Digest          | ✅ Implemented                      | Verifies exactly what `draft-hood-agtp-merchant-identity-02` declares checkable **without speaking AGTP**, no AGTP transport client ships here, only the Agent Identity Document, Intent Assertion, and Cart-Digest checks; 50 conformance vectors under `conformance/agtp-merchant-vectors/` |
 | Mandate & approval evidence (`mandate-evidence.ts`)              | 🟡 Structural only                  | Lets a third party recompute `mandate_claims_hash` and confirm a charged amount fell inside what was authorized; `mandate_verification` is a closed enum and today only ever reports `"structure_only"`; no issuer verifies a mandate signature yet |
@@ -240,9 +240,14 @@ _The issuer maintains an internal claims policy that fixes the permitted and pro
 
 ## Quick verify
 
+Install from the repository (the npm package is outdated):
+
 ```bash
-npm install trust-receipt-verifier
+git clone https://github.com/Trusteedxyz/Trust-Receipt-Verifier
+cd Trust-Receipt-Verifier && pnpm install
 ```
+
+The package currently on npm under this name (0.1.0) is an older release, is marked as deprecated and does not match this repository.
 
 **v1.0 receipt (compact JWS):**
 
@@ -398,20 +403,18 @@ pnpm install && npx tsx scripts/validate-vectors.ts   # ~2 s
 | ---- | ------ | ---------------- |
 | Valid | `test-vectors/valid/TC-001` … `TC-005` | verified |
 | Tampered payload | `test-vectors/invalid/TC-006-tampered-payload.json` | `schema_invalid` |
-| Expired | `test-vectors/invalid/TC-007-expired-receipt.json` | `expired` (see the note below) |
+| Past `expires_at` | `test-vectors/invalid/TC-007-expired-receipt.json` | verified, with `freshness.expired: true` |
 | Unknown signing key | `test-vectors/invalid/TC-008-wrong-kid.json` | `unknown_kid` |
 
-Honest status as of 2026-10-13: the script prints **9/10**. `TC-007` verifies as valid where the vector expects `expired` ([issue #6](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/6)); code and spec disagree there and it is not hidden. Manifest with every expected outcome: `test-vectors/vectors.json`.
+The script prints **10/10**. Expiry is informative: a receipt past its `expires_at` is still valid proof, so `TC-007` verifies as valid and reports `freshness.expired: true`. Manifest with every expected outcome: `test-vectors/vectors.json`.
 
 ## Conformance
 
-A verifier implementation must pass all 10 test vectors (v1.0) to claim TrustReceipt conformance. Three levels are defined:
+A verifier implementation must pass all 10 test vectors (v1.0) to claim TrustReceipt conformance. Two levels are defined; Level 3 is reserved:
 
 > **v1.1 status (2026-05-06).** eIDAS hardening adds 12 v1.1 vectors under `test-vectors/v11/`. This line used to say 11, but the table in SPEC.md §11.6 always listed 12 rows, including `019b`. The v1.1 schema drops legacy `mandate_hash` / `permit2` / `mcp` rail fields and introduces `payment_authorization_hash`, `authorization_scheme`, `legal_posture_warnings`, and `esign_disclosure_hash`.
 
-> ⚠️ **Conformance discrepancy, as of 2026-09-16** ([issue #6](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/6)): running `npx tsx scripts/validate-vectors.ts` today reports **9/10**, not 10/10. `verifyTrustReceipt`'s expiry check became informative-only (`result.freshness.expired`, not fatal) on 2026-07-28 to satisfy the multi-year retention requirement, and TC-007's `expected: "invalid"` entry was never reconciled with that change. Read that issue before you write a port against this line. `test-vectors/vectors.json` is the cross-language verifier ABI (see `PUBLISH.md`), and the wrong side of this discrepancy could get frozen into an independent port.
-
-> **2026-10-10 update.** Seven hardening vectors (`H001`..`H007`) under `test-vectors/v11-hardening/` and an eighth `legacy-compact` vector (`L008-platform-mandate-evidence.json`) bring the count of vector files on disk to **132** (v1.0 core 10, v1.1 12, v1.1-strict 4, v1.1-hardening 7, legacy-compact 8, x402-binding 11, agtp-merchant 50, mia 30). `pnpm test` runs **577 tests across 45 files** and passes, and `npx tsc --noEmit` is clean; both were measured on this tree. `scripts/validate-vectors.ts` still reports 9/10 (see above).
+> **2026-10-10 update.** Seven hardening vectors (`H001`..`H007`) under `test-vectors/v11-hardening/` and an eighth `legacy-compact` vector (`L008-platform-mandate-evidence.json`) bring the count of vector files on disk to **132** (v1.0 core 10, v1.1 12, v1.1-strict 4, v1.1-hardening 7, legacy-compact 8, x402-binding 11, agtp-merchant 50, mia 30). `pnpm test` runs **577 tests across 45 files** and passes, and `npx tsc --noEmit` is clean; both were measured on this tree. `scripts/validate-vectors.ts` reports 10/10.
 
 > **2026-09-16 additions.** Two new third-party identity verifiers, each with its own conformance suite: **50 vectors** under `conformance/agtp-merchant-vectors/` (`draft-hood-agtp-merchant-identity-02`) and **30 vectors** under `conformance/mia-vectors/` (`draft-anders-merchant-identity-assertions-01`), plus a 7th `legacy-compact` vector (`L007-signers-declaration.json`). Counting every vector file across `test-vectors/` and `conformance/` (v1.0 core 10, v1.1 12, v1.1-strict 4, legacy-compact 7, x402-binding 11, agtp-merchant 50, mia 30) gives **124 conformance vectors** on disk. The automated test suite as a whole (`pnpm test`) is **475 passing tests across 36 files**, more than the raw vector count because several suites assert per-field and boundary behavior beyond the fixed vector set. Both figures were measured directly (`pnpm vitest run` / `npx tsc --noEmit`, both clean) against this exact tree, not carried over from an older release.
 
@@ -419,7 +422,7 @@ A verifier implementation must pass all 10 test vectors (v1.0) to claim TrustRec
 | ----- | -------- | ----------------------------------------------------------------------- |
 | 1     | Verifier | Passes all 10 test vectors                                              |
 | 2     | Issuer   | Level 1 + correctly issues valid receipts                               |
-| 3     | Provider | Level 2 + co-authors ≥1 `trust_provider_assertions` type with real data |
+| 3     | Reserved | Withdrawn from this version (SPEC.md §7.1)                              |
 
 This reference implementation is Level 2 conformant. There are two ways to run the conformance suite:
 

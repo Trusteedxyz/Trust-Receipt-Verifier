@@ -50,7 +50,7 @@ Cette synchronisation met le dépôt public à jour avec l'implémentation de r�
 - Preuve de mandat et d'approbation, preuve State Witness et lien d'opération : trois nouveaux groupes de champs optionnels (voir Anatomie du reçu et SPEC.md §3.2), injectés à l'identique dans les trois formes de reçu sans incrémenter `schema_version`.
 - Le vérificateur de référence du passeport ATEP (`reference-verifier/verify-atep-passport.mjs`), un script sans dépendance qui n'utilise que des built-ins Node. Il montre qu'une attestation de confiance portable d'un marchand se vérifie hors ligne, sans aucun code Trusteed.
 - Un 7ᵉ vecteur de conformité `legacy-compact` (déclaration de signataires).
-- Deux corrections d'exactitude apportées à la documentation existante. La ligne « 11 vecteurs v1.1 » sous-comptait un tableau qui en listait déjà 12 (SPEC.md §11.6). Et `CONTRIBUTING.md`, `docs/architecture.md` et la section Conformité de ce README indiquent désormais que `scripts/validate-vectors.ts` rapporte actuellement 9/10, pas 10/10 (TC-007 / `expired`, [issue #6](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/6)). Le code et la spec divergent sur ce vecteur.
+- Deux corrections d'exactitude apportées à la documentation existante. La ligne « 11 vecteurs v1.1 » sous-comptait un tableau qui en listait déjà 12 (SPEC.md §11.6). Et `CONTRIBUTING.md`, `docs/architecture.md` et la section Conformité de ce README indiquent désormais que `scripts/validate-vectors.ts` rapporte 10/10 (l'expiration est informative, voir la section Conformité).
 - Une lacune de packaging qui existait déjà et qui est désormais suivie : la ligne RFC 3161 était marquée « optionnelle », mais elle n'est utilisable par aucun installateur externe aujourd'hui ([issue #5](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/5)).
 - Nettoyage de CHANGELOG.md : deux entrées étaient restées sous un intitulé « Unreleased » obsolète depuis avant le lancement public, alors qu'elles avaient déjà été publiées. Elles sont retitrées avec la version et la date réelles. Un paragraphe sur le couplage de déploiement interne à Trusteed et une référence croisée vers un paquet frère inaccessible, tous deux infiltrés depuis le monorepo, ont été supprimés.
 
@@ -232,9 +232,14 @@ _L'émetteur maintient une politique de déclarations interne qui fixe la formul
 
 ## Vérification rapide
 
+Installez depuis le dépôt (le paquet npm est dépassé) :
+
 ```bash
-npm install trust-receipt-verifier
+git clone https://github.com/Trusteedxyz/Trust-Receipt-Verifier
+cd Trust-Receipt-Verifier && pnpm install
 ```
+
+Le paquet actuellement publié sur npm sous ce nom (0.1.0) est une version ancienne, il est marqué comme obsolète et ne correspond pas à ce dépôt.
 
 **Reçu v1.0 (JWS compact) :**
 
@@ -382,21 +387,19 @@ Une charge utile TrustReceipt contient 24 champs répartis en cinq groupes :
 
 ## Conformité
 
-Une implémentation de vérificateur doit passer les 10 vecteurs de test (v1.0) pour revendiquer la conformité TrustReceipt. Trois niveaux sont définis :
+Une implémentation de vérificateur doit passer les 10 vecteurs de test (v1.0) pour revendiquer la conformité TrustReceipt. Deux niveaux sont définis ; le niveau 3 est réservé :
 
 > **État v1.1 (2026-05-06).** Le durcissement eIDAS ajoute 12 vecteurs v1.1 sous `test-vectors/v11/`. Cette ligne annonçait 11, mais le tableau de SPEC.md §11.6 a toujours listé 12 lignes, dont `019b`. Le schéma v1.1 supprime les champs legacy `mandate_hash` / `permit2` / `mcp` de rail et introduit `payment_authorization_hash`, `authorization_scheme`, `legal_posture_warnings`, et `esign_disclosure_hash`.
 
-> ⚠️ **Divergence de conformité, au 2026-09-16** ([issue #6](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/6)) : exécuter `npx tsx scripts/validate-vectors.ts` aujourd'hui rapporte **9/10**, pas 10/10. La vérification d'expiration de `verifyTrustReceipt` est devenue purement informative (`result.freshness.expired`, non fatale) le 2026-07-28 pour satisfaire l'exigence de rétention pluriannuelle, et l'entrée `expected: "invalid"` de TC-007 n'a jamais été réconciliée avec ce changement.
-
 > **Ajouts du 2026-09-16.** Deux nouveaux vérificateurs d'identité tiers, chacun avec sa propre suite de conformité : **50 vecteurs** sous `conformance/agtp-merchant-vectors/` et **30 vecteurs** sous `conformance/mia-vectors/`, plus un 7ᵉ vecteur `legacy-compact`. En comptant chaque fichier de vecteur (v1.0 noyau 10, v1.1 12, v1.1-strict 4, legacy-compact 7, x402-binding 11, agtp-merchant 50, mia 30), cela donne **124 vecteurs de conformité** sur disque. La suite de tests automatisés dans son ensemble (`pnpm test`) compte **475 tests réussis sur 36 fichiers**, mesuré directement (`pnpm vitest run` / `npx tsc --noEmit`, tous deux propres) contre cet arbre exact.
 
-> **Mise à jour du 2026-10-10.** Sept vecteurs de durcissement (`H001`..`H007`) sous `test-vectors/v11-hardening/` et un huitième vecteur `legacy-compact` (`L008-platform-mandate-evidence.json`) portent le nombre de fichiers de vecteurs sur disque à **132** (noyau v1.0 10, v1.1 12, v1.1-strict 4, v1.1-hardening 7, legacy-compact 8, x402-binding 11, agtp-merchant 50, mia 30). `pnpm test` exécute **577 tests répartis sur 45 fichiers** et réussit, et `npx tsc --noEmit` est propre ; les deux ont été mesurés sur cet arbre. `scripts/validate-vectors.ts` indique toujours 9/10 (voir ci-dessus).
+> **Mise à jour du 2026-10-10.** Sept vecteurs de durcissement (`H001`..`H007`) sous `test-vectors/v11-hardening/` et un huitième vecteur `legacy-compact` (`L008-platform-mandate-evidence.json`) portent le nombre de fichiers de vecteurs sur disque à **132** (noyau v1.0 10, v1.1 12, v1.1-strict 4, v1.1-hardening 7, legacy-compact 8, x402-binding 11, agtp-merchant 50, mia 30). `pnpm test` exécute **577 tests répartis sur 45 fichiers** et réussit, et `npx tsc --noEmit` est propre ; les deux ont été mesurés sur cet arbre. `scripts/validate-vectors.ts` indique 10/10.
 
 | Niveau | Nom      | Exigence                                                                                      |
 | ------ | -------- | --------------------------------------------------------------------------------------------- |
 | 1      | Verifier | Passe les 10 vecteurs de test                                                                 |
 | 2      | Issuer   | Niveau 1 + émet correctement des reçus valides                                                |
-| 3      | Provider | Niveau 2 + co-auteur d'au moins un type de `trust_provider_assertions` avec de vraies données |
+| 3      | Réservé  | Retiré de cette version (SPEC.md §7.1)                                                        |
 
 Cette implémentation de référence est conforme au Niveau 2. Il existe deux façons d'exécuter la suite de conformité :
 

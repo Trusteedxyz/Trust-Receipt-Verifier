@@ -2,7 +2,7 @@
   "name": "trust-receipt-verifier",
   "version": "0.8.0",
   "type": "module",
-  "description": "TrustReceipt open standard — cross-protocol agentic commerce evidence receipt verifier",
+  "description": "TrustReceipt openly licensed specification — cross-protocol agentic commerce evidence receipt verifier",
   "license": "MIT",
   "author": "Trusteed (https://trusteed.xyz)",
   "homepage": "https://github.com/Trusteedxyz/Trust-Receipt-Verifier#readme",

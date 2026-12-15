@@ -6,7 +6,7 @@ There are four ways to contribute to TrustReceipt: adding conformance vectors, c
 
 ## 1. Adding Conformance Vectors
 
-Conformance vectors define correct verifier behaviour. Every vector merged into `test-vectors/` becomes part of the normative standard.
+Conformance vectors define correct verifier behaviour. Every vector merged into `test-vectors/` becomes part of the normative specification.
 
 **When to add a vector:**
 
@@ -34,13 +34,13 @@ Conformance vectors define correct verifier behaviour. Every vector merged into 
 
 ## 2. Co-authoring as a Trust Provider
 
-If you run a fraud prevention, identity, risk or payment network service (ClearSale, Trulioo, Mastercard Agent Pay, Skyfire KYAPay, NeuroID or a comparable one), you can co-author the schema for an `assertion_type` entry and have your provider name recognized in the standard.
+If you run a fraud prevention, identity, risk or payment network service (ClearSale, Trulioo, Mastercard Agent Pay, Skyfire KYAPay, NeuroID or a comparable one), you can co-author the schema for an `assertion_type` entry and have your provider name recognized in the specification.
 
 **What co-authoring means:**
 
 - You define or extend the schema for your `assertion_type` value in `src/schema/trust-receipt.schema.ts`.
-- You sign 2 sample receipts using your production assertion data (or representative anonymized data) and submit them as Level 3 conformance test vectors.
-- SPEC.md §7.1 sets the bar for a Level 3 claim: at least 3 signing providers must co-author the assertion schema for a given `assertion_type`. Your contribution counts toward that minimum and does not reach Level 3 on its own.
+- You sign 2 sample receipts using your production assertion data (or representative anonymized data) and submit them as test vectors for your assertion type.
+- SPEC.md §7.1 keeps Level 3 reserved: no provider has co-authored an assertion type yet, so no minimum number of providers applies. It may return when at least one external provider contributes.
 - Your provider name and assertion type are listed in SPEC.md §3.3.
 - Your participation is recorded in the SPEC.md changelog.
 
@@ -51,7 +51,7 @@ If you run a fraud prevention, identity, risk or payment network service (ClearS
 3. The maintainers will work with you to merge the schema addition and vector pair.
 4. Co-authorship requires review and sign-off from at least 2 existing maintainers plus your own technical contact.
 
-**Provider identifiers in the current conformance vectors** are free-form example strings. Some of them are names of real companies (for example in TC-001 to TC-005); this does not mean that those companies participate in, endorse or have reviewed this specification. They will be replaced by neutral identifiers (`example_fraud_provider`, `example_identity_provider`, `example_payment_network`, `example_agent_trust_provider`) in the next vector revision. Real provider names are accepted in production receipts as free-form strings. They become part of the normative standard only when that provider has co-authored and signed sample vectors per §2 of this document.
+**Provider identifiers in the current conformance vectors** are free-form example strings. Some of them are names of real companies (for example in TC-001 to TC-005); this does not mean that those companies participate in, endorse or have reviewed this specification. They will be replaced by neutral identifiers (`example_fraud_provider`, `example_identity_provider`, `example_payment_network`, `example_agent_trust_provider`) in the next vector revision. Real provider names are accepted in production receipts as free-form strings. They become part of the normative specification only when that provider has co-authored and signed sample vectors per §2 of this document.
 
 ---
 
@@ -89,17 +89,10 @@ _v1.0 (`verifyTrustReceipt`)_
 > This table used to list it as fatal. The current TypeScript reference
 > implementation reports expiry through `result.freshness.expired` (informative)
 > and does not fail verification, so that a v1.0 receipt keeps verifying for
-> the multi-year retention window the spec requires. See the comment
-> above `verifyLegacyCompact` in `src/verifier.ts`. **This has not yet been
-> reconciled with `test-vectors/vectors.json` TC-007**, which still declares
-> `expected: "invalid"`, `expired`, so running `scripts/validate-vectors.ts`
-> today reports 9/10, not 10/10. The discrepancy is tracked in
-> [issue #6](https://github.com/Trusteedxyz/Trust-Receipt-Verifier/issues/6).
-> `vectors.json` is the cross-language verifier ABI, so follow that issue
-> before you port this behavior: either a fatal check is restored for the
-> conformance-suite shape specifically, or the vector manifest and this table
-> change together. `verifyReceiptEnvelope` (v1.1) is unaffected, and
-> `receipt_expired` below is still fatal there.
+> the multi-year retention window the spec requires. `test-vectors/vectors.json`
+> TC-007 expects `valid` with `freshness_expired: true`, and
+> `scripts/validate-vectors.ts` reports 10/10. `verifyReceiptEnvelope` (v1.1) is
+> unaffected, and `receipt_expired` below is still fatal there.
 
 _v1.1 (`verifyReceiptEnvelope`), additional codes_
 
@@ -125,9 +118,9 @@ Non-fatal warnings emitted by `verifyReceiptEnvelope`:
 
 **Spec versioning:**
 
-- `1.x` patch releases (new optional fields, clarifying language, new conformance vectors): maintained by Trusteed with single-maintainer approval.
-- `1.x` minor releases (new required fields, new `assertion_type` values, new protocol support): require at least 2 maintainer approvals and a 14-day comment period on the PR.
-- `2.0` and major version changes: require named co-authors from at least 3 distinct categories: (1) a fraud or risk provider, (2) a payment network or PSP and (3) an agent platform provider. No major version is published without this multi-party authorship.
+- `1.x` patch releases (new optional fields, clarifying language, new conformance vectors): approved by the editor.
+- `1.x` minor releases (new required fields, new `assertion_type` values, new protocol support): approved by the editor after a 14-day comment period on the PR.
+- `2.0` and major version changes: decided by the editor. There is one editor today; this section will be revised if more co-authors join.
 
 **Maintainers:**
 
